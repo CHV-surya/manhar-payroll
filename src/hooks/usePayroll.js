@@ -6,9 +6,6 @@ export default function usePayroll() {
   const [settings, setSettings] = useState({
     month: new Date().getMonth(),
     year: new Date().getFullYear(),
-    allowedLeaves: 2,
-    teaCost: 8,
-    boxCost: 25,
   });
 
   return {

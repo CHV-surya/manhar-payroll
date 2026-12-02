@@ -14,104 +14,30 @@ export function calculateWeeklyOffPay(
   return round(dailySalary * weeklyOff);
 }
 
-// Tea Cost
-export function calculateTeaCost(
-  totalAttendance,
-  teaRate
-) {
-  return round(totalAttendance * teaRate);
-}
-
-// Lunch Box Cost
-export function calculateLunchBoxCost(
-  totalAttendance,
-  boxRate
-) {
-  return round(totalAttendance * boxRate);
-}
-
-// Leave Bonus & Deduction
-export function calculateLeaveAdjustment(
+// Leave Deduction
+export function calculateLeaveDeduction(
   dailySalary,
-  leavesTaken,
-  allowedLeaves
+  leavesTaken
 ) {
-  // Penalty Rule
-  if (leavesTaken >= 6) {
-    return {
-      bonus: 0,
-      leaveDeduction: round(
-        leavesTaken * dailySalary
-      ),
-      extraLeaves: leavesTaken,
-      remainingLeaves: 0,
-    };
-  }
-
-  // Bonus ONLY when no leave is taken
-  if (leavesTaken === 0) {
-    return {
-      bonus: round(
-        allowedLeaves * dailySalary
-      ),
-      leaveDeduction: 0,
-      extraLeaves: 0,
-      remainingLeaves: allowedLeaves,
-    };
-  }
-
-  // Allowed leaves fully used
-  if (leavesTaken === allowedLeaves) {
-    return {
-      bonus: 0,
-      leaveDeduction: 0,
-      extraLeaves: 0,
-      remainingLeaves: 0,
-    };
-  }
-
-  // Leaves less than allowed
-  if (leavesTaken < allowedLeaves) {
-    return {
-      bonus: 0,
-      leaveDeduction: 0,
-      extraLeaves: 0,
-      remainingLeaves:
-        allowedLeaves - leavesTaken,
-    };
-  }
-
-  // Extra Leave Deduction
-  const extraLeaves =
-    leavesTaken - allowedLeaves;
-
-  return {
-    bonus: 0,
-    leaveDeduction: round(
-      extraLeaves * dailySalary
-    ),
-    extraLeaves,
-    remainingLeaves: 0,
-  };
+  const penaltyDays = leavesTaken >= 6 ? 2 : 0;
+  const totalDeductionDays = leavesTaken + penaltyDays;
+  return round(totalDeductionDays * dailySalary);
 }
 
 // Main Payroll Function
 export function calculatePayroll(
-  employee,
-  settings
+  employee
 ) {
   const monthlySalary = Number(employee.monthlySalary) || 0;
   const dailySalary =
     calculateDailySalary(monthlySalary);
 
-  // Weekly Off Rule
-  const weeklyOff =
-    employee.leavesTaken >= 10
-      ? 0
-      : employee.weeklyOff;
+  const workingDays = Number(employee.workingDays) || 0;
+  const weeklyOff = Number(employee.weeklyOff) || 0;
+  const leavesTaken = Number(employee.leavesTaken) || 0;
 
   const totalAttendance =
-    employee.workingDays +
+    workingDays +
     weeklyOff;
 
   const weeklyOffPay =
@@ -120,100 +46,60 @@ export function calculatePayroll(
       weeklyOff
     );
 
-  const teaCost =
-    calculateTeaCost(
-      totalAttendance,
-      settings.teaCost
+  const leaveDeduction =
+    calculateLeaveDeduction(
+      dailySalary,
+      leavesTaken
     );
 
-  const lunchBoxCost =
-    employee.lunchBoxAllowed
-      ? calculateLunchBoxCost(
-          totalAttendance,
-          settings.boxCost
-        )
-      : 0;
-
-  const isZeroAttendance =
-    employee.workingDays === 0 &&
-    employee.weeklyOff === 0 &&
-    totalAttendance === 0;
-
-  const effectiveAllowedLeaves = isZeroAttendance
-    ? 0
-    : settings.allowedLeaves;
-
-  const {
-    bonus,
-    leaveDeduction,
-    extraLeaves,
-    remainingLeaves,
-  } = calculateLeaveAdjustment(
-    dailySalary,
-    employee.leavesTaken,
-    effectiveAllowedLeaves
-  );
-
-  // Casual Leave
-  const casualLeaves = Math.max(
-    effectiveAllowedLeaves -
-      employee.leavesTaken,
-    0
-  );
-
-  // Casual Leave Pay
-  const casualLeavePay =
-    round(casualLeaves * dailySalary);
-
-  const laborHoliday = employee.laborHoliday || 0;
+  const laborHoliday = Number(employee.laborHoliday) || 0;
   const laborHolidayPay = round(laborHoliday * dailySalary);
+
+  const commission = Number(employee.commission) || 0;
+  const wholesale = Number(employee.wholesale) || 0;
 
   // Gross Salary
   const grossSalary =
     monthlySalary +
-    casualLeavePay +
     weeklyOffPay +
-    bonus +
-    employee.commission +
-    employee.wholesale +
+    commission +
+    wholesale +
     laborHolidayPay;
-
-  // Additions
-  const additions =
-    teaCost +
-    lunchBoxCost;
 
   // Future Database Support
   const previousOutstanding =
-    employee.previousOutstanding || 0;
+    Number(employee.previousOutstanding) || 0;
 
-  const ob = employee.ob || 0;
+  const ob = Number(employee.ob) || 0;
+  const additionalAdvance = Number(employee.additionalAdvance) || 0;
+  const monthLess = Number(employee.monthLess) || 0;
+  const monthlyAdvance = Number(employee.monthlyAdvance) || 0;
+  const clothTaken = Number(employee.clothTaken) || 0;
 
   // Total Outstanding Loan
   const outstandingLoan =
     previousOutstanding +
-    employee.additionalAdvance +
+    additionalAdvance +
     ob;
 
   // Base Remaining Outstanding Loan
   const baseRemainingOutstanding =
     Math.max(
       outstandingLoan -
-        employee.monthLess,
+        monthLess,
       0
     );
 
   // Salary Deductions
   const deductions =
     leaveDeduction +
-    employee.monthlyAdvance +
-    employee.clothTaken +
-    employee.monthLess;
+    monthlyAdvance +
+    clothTaken +
+    monthLess;
 
   // Final Salary
   const finalSalary =
-    grossSalary +
-    additions -
+    grossSalary -
     deductions;
 
   // Apply Negative Final Salary Adjustment
@@ -227,33 +113,17 @@ export function calculatePayroll(
 
     dailySalary,
 
-    workingDays: employee.workingDays,
+    workingDays,
 
     weeklyOff,
 
     totalAttendance,
 
-    allowedLeaves: casualLeaves,
-
-    casualLeavePay,
-
     weeklyOffPay,
-
-    bonus,
 
     laborHoliday,
 
     laborHolidayPay,
-
-    extraLeaves,
-
-    remainingLeaves,
-
-    teaCost,
-
-    lunchBoxCost,
-
-    additions,
 
     previousOutstanding,
 

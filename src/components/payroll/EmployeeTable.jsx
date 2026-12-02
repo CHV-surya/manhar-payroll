@@ -97,17 +97,12 @@ export default function EmployeeTable({
               <TableHead>Working Days</TableHead>
               <TableHead>Weekly Off</TableHead>
               <TableHead>Attendance</TableHead>
-              <TableHead>Casual Leave</TableHead>
-              <TableHead>Casual Leave Pay</TableHead>
               <TableHead>Leaves Taken</TableHead>
-              <TableHead>Bonus</TableHead>
               <TableHead>Weekly Off Pay</TableHead>
               <TableHead>Labor Holiday</TableHead>
               <TableHead>Labor Holiday Pay</TableHead>
               <TableHead>Commission</TableHead>
               <TableHead>Wholesale</TableHead>
-              <TableHead>Tea</TableHead>
-              <TableHead>Lunch Box</TableHead>
               <TableHead>Leave Deduction</TableHead>
               <TableHead>Salary Advance</TableHead>
               <TableHead>Cloth Taken</TableHead>
@@ -131,7 +126,7 @@ export default function EmployeeTable({
               <TableRow>
 
                 <TableCell
-                  colSpan={27}
+                  colSpan={22}
                   className="text-center py-10"
                 >
                   No employees found.
@@ -152,17 +147,12 @@ export default function EmployeeTable({
                   <TableCell>{emp.workingDays}</TableCell>
                   <TableCell>{emp.weeklyOff}</TableCell>
                   <TableCell>{emp.totalAttendance}</TableCell>
-                  <TableCell>{emp.allowedLeaves}</TableCell>
-                  <TableCell className="text-green-600 font-semibold">{formatCurrency(emp.casualLeavePay)}</TableCell>
                   <TableCell>{emp.leavesTaken}</TableCell>
-                  <TableCell className="text-green-600 font-semibold">{formatCurrency(emp.bonus)}</TableCell>
                   <TableCell className="text-green-600 font-semibold">{formatCurrency(emp.weeklyOffPay)}</TableCell>
                   <TableCell>{emp.laborHoliday || 0}</TableCell>
                   <TableCell className="text-green-600 font-semibold">{formatCurrency(emp.laborHolidayPay)}</TableCell>
                   <TableCell className="text-blue-600 font-semibold">{formatCurrency(emp.commission)}</TableCell>
                   <TableCell className="text-blue-600 font-semibold">{formatCurrency(emp.wholesale)}</TableCell>
-                  <TableCell className="text-green-600 font-semibold">{formatCurrency(emp.teaCost)}</TableCell>
-                  <TableCell className="text-green-600 font-semibold">{formatCurrency(emp.lunchBoxCost)}</TableCell>
                   <TableCell className="text-red-600 font-semibold">{formatCurrency(emp.leaveDeduction)}</TableCell>
                   <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.monthlyAdvance)}</TableCell>
                   <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.clothTaken)}</TableCell>

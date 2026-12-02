@@ -16,7 +16,6 @@ export const downloadTemplate = (settings) => {
       "Weekly Off": 0,
       "Leaves Taken": 0,
       "Commission": 0,
-      "Lunch Box Allowed": "YES",
 
       // New Fields
       "Labor Holiday": 0,
@@ -39,7 +38,6 @@ export const downloadTemplate = (settings) => {
     { wch: 15 }, // Weekly Off
     { wch: 15 }, // Leaves Taken
     { wch: 15 }, // Commission
-    { wch: 20 }, // Lunch Box Allowed
 
     // New Fields
     { wch: 15 }, // Labor Holiday

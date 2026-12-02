@@ -70,7 +70,6 @@ export async function downloadPayrollTemplate(
           ? prefillSalary
           : "",
       "Commission": 0,
-      "Lunch Box Allowed": "NO",
       "Labor Holiday": 0,
       "Salary Advance": 0,
       "Cloth Taken": 0,
@@ -91,7 +90,6 @@ export async function downloadPayrollTemplate(
     { wch: 15 },
     { wch: 18 },
     { wch: 15 },
-    { wch: 20 },
     { wch: 15 },
     { wch: 18 },
     { wch: 15 },

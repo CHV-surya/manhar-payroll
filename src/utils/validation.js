@@ -6,7 +6,6 @@ const REQUIRED_COLUMNS = [
   "Weekly Off",
   "Leaves Taken",
   "Commission",
-  "Lunch Box Allowed",
 ];
 
 export function validateExcel(data) {
@@ -74,19 +73,6 @@ export function validateExcel(data) {
       return {
         valid: false,
         message: `Invalid Commission at Row ${i + 2}`,
-      };
-    }
-
-    const lunchBox = String(
-      row["Lunch Box Allowed"] || ""
-    )
-      .trim()
-      .toUpperCase();
-
-    if (lunchBox !== "YES" && lunchBox !== "NO") {
-      return {
-        valid: false,
-        message: `Lunch Box Allowed must be YES or NO at Row ${i + 2}`,
       };
     }
   }

@@ -47,7 +47,6 @@ export async function parsePayrollFile(file) {
     weeklyOff: getColumn("Weekly Off"),
     leavesTaken: getColumn("Leaves Taken"),
     commission: getColumn("Commission"),
-    lunchBoxAllowed: getColumn("Lunch Box Allowed"),
     laborHoliday: getColumn("Labor Holiday"),
     salaryAdvance: getColumn("Salary Advance"),
     clothTaken: getColumn("Cloth Taken"),
@@ -103,13 +102,6 @@ for (const key of required) {
 
       commission:
         Number(row[columns.commission]) || 0,
-
-      lunchBoxAllowed:
-  String(
-    row[columns.lunchBoxAllowed] ?? "YES"
-  )
-    .trim()
-    .toUpperCase() === "YES",
 
       monthlyAdvance:
         Number(row[columns.salaryAdvance]) || 0,

@@ -23,9 +23,6 @@ function App() {
   const [settings, setSettings] = useState({
     month: new Date().getMonth(),
     year: new Date().getFullYear(),
-    allowedLeaves: 2,
-    teaCost: 8,
-    boxCost: 25,
   });
 
   const [showMonthWarning, setShowMonthWarning] = useState(() => {
@@ -159,7 +156,6 @@ function App() {
             monthlySalary:
               Number(employee.salary) || 0,
             commission: 0,
-            lunchBoxAllowed: false,
 
             monthlyAdvance: 0,
             clothTaken: 0,

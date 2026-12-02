@@ -32,14 +32,7 @@ export function exportPayroll(employees, settings) {
     "Weekly Off": emp.weeklyOff,
     "Total Attendance": emp.totalAttendance,
 
-    "Casual Leave": emp.allowedLeaves,
-    "Casual Leave Pay": emp.casualLeavePay,
-
     "Leaves Taken": emp.leavesTaken,
-    "Remaining Leaves": emp.remainingLeaves,
-    "Extra Leaves": emp.extraLeaves,
-
-    Bonus: emp.bonus,
 
     "Weekly Off Pay": emp.weeklyOffPay,
 
@@ -51,16 +44,6 @@ export function exportPayroll(employees, settings) {
     "Labor Holiday Pay": emp.laborHolidayPay,
 
     "Gross Salary": emp.grossSalary,
-
-    "Tea Amount": emp.teaCost,
-
-    "Lunch Box Allowed": emp.lunchBoxAllowed
-      ? "YES"
-      : "NO",
-
-    "Lunch Box Amount": emp.lunchBoxCost,
-
-    "Total Additions": emp.additions,
 
     "Leave Deduction": emp.leaveDeduction,
 
@@ -96,22 +79,13 @@ export function exportPayroll(employees, settings) {
     { wch: 15 }, // Working Days
     { wch: 15 }, // Weekly Off
     { wch: 18 }, // Total Attendance
-    { wch: 15 }, // Casual Leave
-    { wch: 18 }, // Casual Leave Pay
     { wch: 15 }, // Leaves Taken
-    { wch: 18 }, // Remaining Leaves
-    { wch: 15 }, // Extra Leaves
-    { wch: 15 }, // Bonus
     { wch: 18 }, // Weekly Off Pay
     { wch: 15 }, // Commission
     { wch: 15 }, // Wholesale
     { wch: 15 }, // Labor Holiday
     { wch: 18 }, // Labor Holiday Pay
     { wch: 18 }, // Gross Salary
-    { wch: 15 }, // Tea Amount
-    { wch: 20 }, // Lunch Box Allowed
-    { wch: 18 }, // Lunch Box Amount
-    { wch: 18 }, // Total Additions
     { wch: 18 }, // Leave Deduction
     { wch: 18 }, // Monthly Advance
     { wch: 18 }, // Cloth Taken

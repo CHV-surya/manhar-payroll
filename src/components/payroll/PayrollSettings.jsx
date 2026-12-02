@@ -54,7 +54,7 @@ export default function PayrollSettings({
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
         <div>
           <div className="flex items-center justify-between mb-2">
@@ -121,57 +121,6 @@ export default function PayrollSettings({
               setSettings({
                 ...settings,
                 year: Number(e.target.value),
-              })
-            }
-          />
-        </div>
-
-        <div>
-          <Label className="mb-2 block">
-            Allowed Leaves
-          </Label>
-
-          <Input
-            type="number"
-            value={settings.allowedLeaves}
-            onChange={(e) =>
-              setSettings({
-                ...settings,
-                allowedLeaves: Number(e.target.value),
-              })
-            }
-          />
-        </div>
-
-        <div>
-          <Label className="mb-2 block">
-            Tea Cost (₹)
-          </Label>
-
-          <Input
-            type="number"
-            value={settings.teaCost}
-            onChange={(e) =>
-              setSettings({
-                ...settings,
-                teaCost: Number(e.target.value),
-              })
-            }
-          />
-        </div>
-
-        <div>
-          <Label className="mb-2 block">
-            Box Cost (₹)
-          </Label>
-
-          <Input
-            type="number"
-            value={settings.boxCost}
-            onChange={(e) =>
-              setSettings({
-                ...settings,
-                boxCost: Number(e.target.value),
               })
             }
           />

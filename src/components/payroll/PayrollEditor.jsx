@@ -23,11 +23,11 @@ export default function PayrollEditor({
      * Then initialize rows with prefilled salary.
      */
     const initRows = async () => {
+      const dbMonth = settings.month + 1;
       let salaryMap = {};
       let existingMap = {};
 
       try {
-        const dbMonth = settings.month + 1;
         
         // Fetch previous-month salary prefill.
         const responsePrefill = await fetch(
@@ -117,7 +117,6 @@ export default function PayrollEditor({
                 ? prefillSalary
                 : ""),
             commission: 0,
-            lunchBoxAllowed: false,
 
             monthlyAdvance: 0,
             clothTaken: 0,

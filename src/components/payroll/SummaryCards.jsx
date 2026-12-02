@@ -2,11 +2,7 @@ import { Card } from "@/components/ui/card";
 import {
   Users,
   Wallet,
-  CalendarCheck,
-  Gift,
   BadgeIndianRupee,
-  Coffee,
-  UtensilsCrossed,
   CircleDollarSign,
   TrendingUp,
 } from "lucide-react";
@@ -26,16 +22,6 @@ export default function SummaryCards({ summary }) {
       icon: Wallet,
     },
     {
-      title: "Casual Leave Pay",
-      value: formatCurrency(summary.casualLeavePay),
-      icon: CalendarCheck,
-    },
-    {
-      title: "Bonus",
-      value: formatCurrency(summary.bonus),
-      icon: Gift,
-    },
-    {
       title: "Commission",
       value: formatCurrency(summary.commission),
       icon: BadgeIndianRupee,
@@ -44,16 +30,6 @@ export default function SummaryCards({ summary }) {
       title: "Wholesale",
       value: formatCurrency(summary.wholesale),
       icon: TrendingUp,
-    },
-    {
-      title: "Tea",
-      value: formatCurrency(summary.teaCost),
-      icon: Coffee,
-    },
-    {
-      title: "Lunch Box",
-      value: formatCurrency(summary.lunchBoxCost),
-      icon: UtensilsCrossed,
     },
     {
       title: "Net Payroll",

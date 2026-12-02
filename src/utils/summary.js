@@ -7,16 +7,6 @@ export function calculateSummary(processedEmployees) {
       0
     ),
 
-    casualLeavePay: processedEmployees.reduce(
-      (sum, emp) => sum + (emp.casualLeavePay || 0),
-      0
-    ),
-
-    bonus: processedEmployees.reduce(
-      (sum, emp) => sum + (emp.bonus || 0),
-      0
-    ),
-
     commission: processedEmployees.reduce(
       (sum, emp) => sum + (emp.commission || 0),
       0
@@ -24,21 +14,6 @@ export function calculateSummary(processedEmployees) {
 
     wholesale: processedEmployees.reduce(
       (sum, emp) => sum + (emp.wholesale || 0),
-      0
-    ),
-
-    teaCost: processedEmployees.reduce(
-      (sum, emp) => sum + (emp.teaCost || 0),
-      0
-    ),
-
-    lunchBoxCost: processedEmployees.reduce(
-      (sum, emp) => sum + (emp.lunchBoxCost || 0),
-      0
-    ),
-
-    additions: processedEmployees.reduce(
-      (sum, emp) => sum + (emp.additions || 0),
       0
     ),
 

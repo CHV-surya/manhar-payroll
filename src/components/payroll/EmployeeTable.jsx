@@ -1,4 +1,4 @@
-import { useMemo, useState,useRef,useEffect } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,58 @@ import { Download, Eye } from "lucide-react";
 import { exportPayroll } from "@/utils/exportExcel";
 import { formatCurrency } from "@/utils/format";
 
-export default function EmployeeTable({
+const EmployeeTableRow = memo(function EmployeeTableRow({
+  emp,
+  isTooltipOpen,
+  onToggleTooltip,
+}) {
+  return (
+    <TableRow>
+
+      <TableCell className="sticky left-0 z-20 w-[70px] min-w-[70px] bg-white">{emp.id}</TableCell>
+      <TableCell className="sticky left-[70px] z-20 min-w-[220px] bg-white font-medium">{emp.name}</TableCell>
+      <TableCell>{formatCurrency(emp.monthlySalary)}</TableCell>
+      <TableCell>{formatCurrency(emp.dailySalary)}</TableCell>
+      <TableCell>{emp.workingDays}</TableCell>
+      <TableCell>{emp.weeklyOff}</TableCell>
+      <TableCell>{emp.totalAttendance}</TableCell>
+      <TableCell>{emp.leavesTaken}</TableCell>
+      <TableCell className="text-green-600 font-semibold">{formatCurrency(emp.weeklyOffPay)}</TableCell>
+      <TableCell>{emp.laborHoliday || 0}</TableCell>
+      <TableCell className="text-green-600 font-semibold">{formatCurrency(emp.laborHolidayPay)}</TableCell>
+      <TableCell className="text-blue-600 font-semibold">{formatCurrency(emp.commission)}</TableCell>
+      <TableCell className="text-blue-600 font-semibold">{formatCurrency(emp.wholesale)}</TableCell>
+      <TableCell className="text-red-600 font-semibold">{formatCurrency(emp.leaveDeduction)}</TableCell>
+      <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.monthlyAdvance)}</TableCell>
+      <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.clothTaken)}</TableCell>
+      <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.additionalAdvance)}</TableCell>
+      <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.ob)}</TableCell>
+      <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.previousOutstanding || 0)}</TableCell>
+      <TableCell className="text-red-600 font-semibold">{formatCurrency(emp.monthLess)}</TableCell>
+      <TableCell className="text-orange-600 font-semibold relative">
+        <div className="flex items-center gap-2">
+          <span>{formatCurrency(emp.remainingOutstanding)}</span>
+          <Eye
+            className="h-4 w-4 text-gray-400 cursor-pointer hover:text-gray-600"
+            onClick={() => onToggleTooltip(emp.id)}
+          />
+        </div>
+        {isTooltipOpen && (
+          <div className="absolute left-0 top-full mt-1 z-50 bg-slate-800 text-white text-xs rounded px-2 py-1 shadow-lg whitespace-nowrap">
+            Next Month Remaining: {formatCurrency(
+              emp.nextMonthRemainingOutstanding != null
+                ? emp.nextMonthRemainingOutstanding
+                : emp.remainingOutstanding
+            )}
+          </div>
+        )}
+      </TableCell>
+      <TableCell className="text-right font-bold text-emerald-700">{formatCurrency(emp.finalSalary)}</TableCell>
+    </TableRow>
+  );
+});
+
+export default memo(function EmployeeTable({
   employees,
   settings,
 }) {
@@ -26,6 +77,10 @@ export default function EmployeeTable({
   const [openTooltipId, setOpenTooltipId] = useState(null);
   
   const tableWrapperRef = useRef(null);
+
+  const handleToggleTooltip = useCallback((id) => {
+    setOpenTooltipId((prev) => (prev === id ? null : id));
+  }, []);
 
   
   const filteredEmployees = useMemo(() => {
@@ -137,49 +192,12 @@ export default function EmployeeTable({
             ) : (
 
               filteredEmployees.map((emp) => (
-
-                <TableRow key={emp.id}>
-
-                  <TableCell className="sticky left-0 z-20 w-[70px] min-w-[70px] bg-white">{emp.id}</TableCell>
-                  <TableCell className="sticky left-[70px] z-20 min-w-[220px] bg-white font-medium">{emp.name}</TableCell>
-                  <TableCell>{formatCurrency(emp.monthlySalary)}</TableCell>
-                  <TableCell>{formatCurrency(emp.dailySalary)}</TableCell>
-                  <TableCell>{emp.workingDays}</TableCell>
-                  <TableCell>{emp.weeklyOff}</TableCell>
-                  <TableCell>{emp.totalAttendance}</TableCell>
-                  <TableCell>{emp.leavesTaken}</TableCell>
-                  <TableCell className="text-green-600 font-semibold">{formatCurrency(emp.weeklyOffPay)}</TableCell>
-                  <TableCell>{emp.laborHoliday || 0}</TableCell>
-                  <TableCell className="text-green-600 font-semibold">{formatCurrency(emp.laborHolidayPay)}</TableCell>
-                  <TableCell className="text-blue-600 font-semibold">{formatCurrency(emp.commission)}</TableCell>
-                  <TableCell className="text-blue-600 font-semibold">{formatCurrency(emp.wholesale)}</TableCell>
-                  <TableCell className="text-red-600 font-semibold">{formatCurrency(emp.leaveDeduction)}</TableCell>
-                  <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.monthlyAdvance)}</TableCell>
-                  <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.clothTaken)}</TableCell>
-                  <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.additionalAdvance)}</TableCell>
-                  <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.ob)}</TableCell>
-                  <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.previousOutstanding || 0)}</TableCell>
-                  <TableCell className="text-red-600 font-semibold">{formatCurrency(emp.monthLess)}</TableCell>
-                  <TableCell className="text-orange-600 font-semibold relative">
-                    <div className="flex items-center gap-2">
-                      <span>{formatCurrency(emp.remainingOutstanding)}</span>
-                      <Eye
-                        className="h-4 w-4 text-gray-400 cursor-pointer hover:text-gray-600"
-                        onClick={() => setOpenTooltipId(openTooltipId === emp.id ? null : emp.id)}
-                      />
-                    </div>
-                    {openTooltipId === emp.id && (
-                      <div className="absolute left-0 top-full mt-1 z-50 bg-slate-800 text-white text-xs rounded px-2 py-1 shadow-lg whitespace-nowrap">
-                        Next Month Remaining: {formatCurrency(
-                          emp.nextMonthRemainingOutstanding != null
-                            ? emp.nextMonthRemainingOutstanding
-                            : emp.remainingOutstanding
-                        )}
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right font-bold text-emerald-700">{formatCurrency(emp.finalSalary)}</TableCell>
-                </TableRow>
+                <EmployeeTableRow
+                  key={emp.id}
+                  emp={emp}
+                  isTooltipOpen={openTooltipId === emp.id}
+                  onToggleTooltip={handleToggleTooltip}
+                />
               ))
             )}
           </TableBody>
@@ -188,4 +206,4 @@ export default function EmployeeTable({
       
   </Card>
 );
-}
+});

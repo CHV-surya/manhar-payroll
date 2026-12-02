@@ -182,14 +182,19 @@ export default function UploadSection({
      * expected by EmployeeTable.
      */
 
+    const monthEmployeeMap = new Map();
+    for (const item of monthData.employees) {
+      monthEmployeeMap.set(
+        String(item.employeeId).trim(),
+        item
+      );
+    }
+
     const updatedEmployees =
       replacementData.employees.map((employee) => {
-        const dbEmployee =
-          monthData.employees.find(
-            (item) =>
-              String(item.employeeId).trim() ===
-              String(employee.id).trim()
-          );
+        const dbEmployee = monthEmployeeMap.get(
+          String(employee.id).trim()
+        );
 
         return {
           ...employee,
@@ -405,16 +410,19 @@ if (!response.ok || !data.success) {
        * Merge database outstanding values back
        * into the frontend employee objects.
        */
+      const dbEmployeeMap = new Map();
+      for (const dbEmployee of data.employees) {
+        dbEmployeeMap.set(
+          String(dbEmployee.employeeId).trim(),
+          dbEmployee
+        );
+      }
+
       const databaseEmployees =
         result.employees.map((employee) => {
-          const databaseRecord =
-            data.employees.find(
-              (dbEmployee) =>
-                String(
-                  dbEmployee.employeeId
-                ).trim() ===
-                String(employee.id).trim()
-            );
+          const databaseRecord = dbEmployeeMap.get(
+            String(employee.id).trim()
+          );
 
           return {
             ...employee,

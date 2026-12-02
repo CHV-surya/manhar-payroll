@@ -22,39 +22,53 @@ export default function PayrollEditor({
      * Fetch previous-month salary prefill.
      * Then initialize rows with prefilled salary.
      */
+    const controller = new AbortController();
+
     const initRows = async () => {
       const dbMonth = settings.month + 1;
       let salaryMap = {};
-      let existingMap = {};
+      const existingMap = new Map();
 
       try {
-        
-        // Fetch previous-month salary prefill.
-        const responsePrefill = await fetch(
-          `${API_BASE}/api/payroll/month/salary-prefill?year=${settings.year}&month=${dbMonth}`
-        );
-        const dataPrefill = await responsePrefill.json();
+        const [
+          [responsePrefill, dataPrefill],
+          [responseCurrent, dataCurrent],
+        ] = await Promise.all([
+          fetch(
+            `${API_BASE}/api/payroll/month/salary-prefill?year=${settings.year}&month=${dbMonth}`,
+            { signal: controller.signal }
+          ).then(async (res) => [res, await res.json()]),
+          fetch(
+            `${API_BASE}/api/payroll/month?year=${settings.year}&month=${dbMonth}`,
+            { signal: controller.signal }
+          ).then(async (res) => [res, await res.json()]),
+        ]);
+
+        if (controller.signal.aborted) {
+          return;
+        }
 
         if (responsePrefill.ok && dataPrefill.success) {
           salaryMap = dataPrefill.salaryMap || {};
         }
 
-        // Fetch current month existing data to prefill if editing an existing month
-        const responseCurrent = await fetch(
-          `${API_BASE}/api/payroll/month?year=${settings.year}&month=${dbMonth}`
-        );
-        const dataCurrent = await responseCurrent.json();
-        
         if (responseCurrent.ok && dataCurrent.success && dataCurrent.employees) {
-          dataCurrent.employees.forEach(emp => {
-             existingMap[emp.employeeId] = emp;
-          });
+          for (const emp of dataCurrent.employees) {
+            existingMap.set(String(emp.employeeId).trim(), emp);
+          }
         }
       } catch (err) {
+        if (err.name === "AbortError" || controller.signal.aborted) {
+          return;
+        }
         console.error(
           "Failed to fetch prefill data:",
           err
         );
+      }
+
+      if (controller.signal.aborted) {
+        return;
       }
 
       let savedAttendance = {};
@@ -73,7 +87,7 @@ export default function PayrollEditor({
         attendanceData.map((emp) => {
           const empId = String(emp.id).trim();
           const prefillSalary = salaryMap[empId];
-          const existing = existingMap[empId];
+          const existing = existingMap.get(empId);
           const savedAtt = savedAttendance[empId];
 
           const workingDays =
@@ -133,6 +147,10 @@ export default function PayrollEditor({
     };
 
     initRows();
+
+    return () => {
+      controller.abort();
+    };
   }, [attendanceData, settings.month, settings.year]);
 
   const updateValue = (index, field, value) => {
@@ -171,6 +189,11 @@ export default function PayrollEditor({
 
     // Persist edited attendance values to in-memory attendanceData and localStorage
     const savedAttendance = {};
+    const attendanceMap = new Map();
+    for (const a of attendanceData) {
+      attendanceMap.set(String(a.id).trim(), a);
+    }
+
     normalizedRows.forEach((row) => {
       const id = String(row.id).trim();
       savedAttendance[id] = {
@@ -179,9 +202,7 @@ export default function PayrollEditor({
         leavesTaken: row.leavesTaken,
       };
 
-      const att = attendanceData.find(
-        (a) => String(a.id).trim() === id
-      );
+      const att = attendanceMap.get(id);
       if (att) {
         att.workingDays = row.workingDays;
         att.weeklyOff = row.weeklyOff;
@@ -280,14 +301,19 @@ export default function PayrollEditor({
      * monthLess
      */
 
+    const dbEmployeeMap = new Map();
+    for (const dbEmployee of data.employees) {
+      dbEmployeeMap.set(
+        String(dbEmployee.employeeId).trim(),
+        dbEmployee
+      );
+    }
+
     const databaseEmployees = result.employees.map(
       (employee) => {
-        const databaseRecord =
-          data.employees.find(
-            (dbEmployee) =>
-              String(dbEmployee.employeeId).trim() ===
-              String(employee.id).trim()
-          );
+        const databaseRecord = dbEmployeeMap.get(
+          String(employee.id).trim()
+        );
 
         return {
           ...employee,

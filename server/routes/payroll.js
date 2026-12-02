@@ -1,10 +1,135 @@
 import express from "express";
+import { Prisma } from "../../src/generated/prisma/index.js";
 import { prisma } from "../prisma.js";
 import {
-  recalculateOutstandingFromMonth,
+  recalculateOutstandingBatch,
 } from "../services/recalculateOutstanding.js";
 
 const router = express.Router();
+
+async function syncEmployeesBatch(tx, validEmployees) {
+  if (validEmployees.length === 0) {
+    return;
+  }
+
+  const dedupedEmployees = new Map();
+  for (const emp of validEmployees) {
+    dedupedEmployees.set(emp.id, emp.name);
+  }
+
+  const uniqueIds = [...dedupedEmployees.keys()];
+
+  const existingEmployees = await tx.employee.findMany({
+    where: {
+      id: {
+        in: uniqueIds,
+      },
+    },
+    select: {
+      id: true,
+      name: true,
+    },
+  });
+
+  const existingNameMap = new Map();
+  for (const emp of existingEmployees) {
+    existingNameMap.set(emp.id, emp.name);
+  }
+
+  const employeesToCreate = [];
+  const employeesToUpdate = [];
+
+  for (const [id, name] of dedupedEmployees.entries()) {
+    const existingName = existingNameMap.get(id);
+    if (existingName === undefined) {
+      employeesToCreate.push({ id, name });
+    } else if (existingName !== name) {
+      employeesToUpdate.push({ id, name });
+    }
+  }
+
+  if (employeesToCreate.length > 0) {
+    await tx.employee.createMany({
+      data: employeesToCreate,
+      skipDuplicates: true,
+    });
+  }
+
+  if (employeesToUpdate.length === 1) {
+    const emp = employeesToUpdate[0];
+    await tx.employee.update({
+      where: { id: emp.id },
+      data: { name: emp.name },
+    });
+  } else if (employeesToUpdate.length > 1) {
+    const values = employeesToUpdate.map(
+      (emp) => Prisma.sql`(${emp.id}::text, ${emp.name}::text)`
+    );
+
+    await tx.$executeRaw(Prisma.sql`
+      UPDATE "Employee" AS e
+      SET "name" = v."name",
+          "updatedAt" = NOW()
+      FROM (VALUES ${Prisma.join(values)}) AS v("id", "name")
+      WHERE e."id" = v."id"
+    `);
+  }
+}
+
+async function batchUpdateMonthlyRecords(tx, recordsToUpdate) {
+  if (recordsToUpdate.length === 0) {
+    return;
+  }
+
+  if (recordsToUpdate.length === 1) {
+    const rec = recordsToUpdate[0];
+    await tx.monthlyOutstanding.update({
+      where: { id: rec.id },
+      data: {
+        salary: rec.salary,
+        additionalAdvance: rec.additionalAdvance,
+        monthLess: rec.monthLess,
+        remainingOutstanding: rec.remainingOutstanding,
+        laborHoliday: rec.laborHoliday,
+        ob: rec.ob,
+      },
+    });
+    return;
+  }
+
+  const values = recordsToUpdate.map(
+    (rec) => Prisma.sql`(
+      ${rec.id}::text,
+      ${rec.salary}::numeric(12,2),
+      ${rec.additionalAdvance}::numeric(12,2),
+      ${rec.monthLess}::numeric(12,2),
+      ${rec.remainingOutstanding}::numeric(12,2),
+      ${rec.laborHoliday}::integer,
+      ${rec.ob}::numeric(12,2)
+    )`
+  );
+
+  await tx.$executeRaw(Prisma.sql`
+    UPDATE "MonthlyOutstanding" AS m
+    SET "salary" = v."salary",
+        "additionalAdvance" = v."additionalAdvance",
+        "monthLess" = v."monthLess",
+        "remainingOutstanding" = v."remainingOutstanding",
+        "laborHoliday" = v."laborHoliday",
+        "ob" = v."ob",
+        "updatedAt" = NOW()
+    FROM (VALUES ${Prisma.join(values)}) AS v(
+      "id",
+      "salary",
+      "additionalAdvance",
+      "monthLess",
+      "remainingOutstanding",
+      "laborHoliday",
+      "ob"
+    )
+    WHERE m."id" = v."id"
+  `);
+}
 
 router.post("/month", async (req, res) => {
   try {
@@ -17,65 +142,31 @@ router.post("/month", async (req, res) => {
       });
     }
 
-    if (month < 1 || month > 12) {
+    const numericYear = Number(year);
+    const numericMonth = Number(month);
+
+    if (
+      !numericYear ||
+      !numericMonth ||
+      numericMonth < 1 ||
+      numericMonth > 12
+    ) {
       return res.status(400).json({
         success: false,
         message: "Month must be between 1 and 12.",
       });
     }
-    // Check whether this month already has payroll records
-const existingMonthRecords =
-  await prisma.monthlyOutstanding.findMany({
-    where: {
-      year,
-      month,
-    },
-    select: {
-      employeeId: true,
-      employee: {
-        select: {
-          name: true,
-        },
-      },
-    },
-  });
 
-const monthAlreadyExists =
-  existingMonthRecords.length > 0;
+    const uploadedIds = new Set(
+      employees
+        .map((employee) =>
+          String(employee.id ?? "").trim()
+        )
+        .filter(Boolean)
+    );
 
-const uploadedIds = new Set(
-  employees.map((employee) =>
-    String(employee.id).trim()
-  )
-);
-
-const missingEmployees = existingMonthRecords
-  .filter(
-    (record) =>
-      !uploadedIds.has(record.employeeId)
-  )
-  .map((record) => ({
-    id: record.employeeId,
-    name: record.employee.name,
-  }));
-
-  const replaceExisting =
-  req.body.replaceExisting === true;
-  if (monthAlreadyExists && !replaceExisting) {
-  return res.status(409).json({
-    success: false,
-    requiresConfirmation: true,
-    message:
-      `Payroll for ${year}-${String(month).padStart(2, "0")} already exists.`,
-    missingEmployees,
-    existingEmployees:
-      existingMonthRecords.map((record) => ({
-        id: record.employeeId,
-        name: record.employee.name,
-      })),
-  });
-}
-  
+    const replaceExisting =
+      req.body.replaceExisting === true;
 
     /*
      * Determine previous month.
@@ -83,174 +174,229 @@ const missingEmployees = existingMonthRecords
      * September 2026 -> August 2026
      * January 2027   -> December 2026
      */
+    const previousMonth =
+      numericMonth === 1 ? 12 : numericMonth - 1;
+    const previousYear =
+      numericMonth === 1 ? numericYear - 1 : numericYear;
 
-    const previousMonth = month === 1 ? 12 : month - 1;
-
-    const previousYear = month === 1 ? year - 1 : year;
-
-    /*
-     * Get all employees currently stored in DB.
-     * Used to detect employees missing from the upload.
-     */
-
-    
-    const results = [];
-
+    const normalizedEmployeesMap = new Map();
     for (const employee of employees) {
-      const id = String(employee.id).trim();
+      const id = String(employee.id ?? "").trim();
       const name = String(employee.name ?? "").trim();
 
       if (!id || !name) {
         continue;
       }
 
-      /*
-       * Convert all numeric values to JavaScript numbers.
-       */
-
-      const salary =
-        Number(employee.salary) || 0;
-
-      const additionalAdvance =
-        Number(employee.additionalAdvance) || 0;
-
-      const monthLess =
-        Number(employee.monthLess) || 0;
-
-      const laborHoliday =
-        Number(employee.laborHoliday) || 0;
-
-      const ob =
-        Number(employee.ob) || 0;
-
-      /*
-       * Create employee if new.
-       * Update name if employee already exists.
-       */
-
-      await prisma.employee.upsert({
-        where: {
-          id,
-        },
-
-        update: {
-          name,
-        },
-
-        create: {
-          id,
-          name,
-        },
+      normalizedEmployeesMap.set(id, {
+        id,
+        name,
+        salary: Number(employee.salary) || 0,
+        additionalAdvance: Number(employee.additionalAdvance) || 0,
+        monthLess: Number(employee.monthLess) || 0,
+        laborHoliday: Math.trunc(Number(employee.laborHoliday) || 0),
+        ob: Number(employee.ob) || 0,
+        finalSalary: Number(employee.finalSalary) || 0,
       });
+    }
 
-      /*
-       * Find previous month's outstanding.
-       *
-       * If no previous record exists:
-       * previousOutstanding = 0
-       *
-       * This handles:
-       * - first month
-       * - newly added employees
-       */
+    const validEmployees = [...normalizedEmployeesMap.values()];
+    const uniqueIds = validEmployees.map((emp) => emp.id);
 
-      const previousRecord =
-        await prisma.monthlyOutstanding.findUnique({
-          where: {
-            employeeId_year_month: {
-              employeeId: id,
+    const txResult = await prisma.$transaction(
+      async (tx) => {
+        // Check whether this month already has payroll records inside the transaction
+        const existingMonthRecords =
+          await tx.monthlyOutstanding.findMany({
+            where: {
+              year: numericYear,
+              month: numericMonth,
+            },
+            select: {
+              id: true,
+              employeeId: true,
+              employee: {
+                select: {
+                  name: true,
+                },
+              },
+            },
+          });
+
+        const monthAlreadyExists =
+          existingMonthRecords.length > 0;
+
+        const missingEmployees = existingMonthRecords
+          .filter(
+            (record) =>
+              !uploadedIds.has(record.employeeId)
+          )
+          .map((record) => ({
+            id: record.employeeId,
+            name: record.employee.name,
+          }));
+
+        if (monthAlreadyExists && !replaceExisting) {
+          return {
+            conflict: {
+              success: false,
+              requiresConfirmation: true,
+              message:
+                `Payroll for ${numericYear}-${String(numericMonth).padStart(2, "0")} already exists.`,
+              missingEmployees,
+              existingEmployees:
+                existingMonthRecords.map((record) => ({
+                  id: record.employeeId,
+                  name: record.employee.name,
+                })),
+            },
+          };
+        }
+
+        if (validEmployees.length === 0) {
+          return {
+            employees: [],
+            missingEmployees,
+            monthAlreadyExists,
+          };
+        }
+
+        const existingMonthIdMap = new Map();
+        for (const rec of existingMonthRecords) {
+          existingMonthIdMap.set(rec.employeeId, rec.id);
+        }
+
+        await syncEmployeesBatch(tx, validEmployees);
+
+        const previousRecords =
+          await tx.monthlyOutstanding.findMany({
+            where: {
               year: previousYear,
               month: previousMonth,
+              employeeId: {
+                in: uniqueIds,
+              },
             },
-          },
-        });
-
-      /*
-       * Prisma Decimal -> JavaScript Number
-       */
-
-      const previousOutstanding = Number(
-        previousRecord?.remainingOutstanding ?? 0
-      );
-
-      /*
-       * Core calculation:
-       *
-       * Previous Outstanding
-       * + Additional Advance
-       * - Month Less
-       * = Remaining Outstanding
-       */
-
-      const finalSalary = Number(employee.finalSalary) || 0;
-
-      const baseRemainingOutstanding = Math.max(
-  0,
-  previousOutstanding +
-    additionalAdvance +
-    ob -
-    monthLess
-);
-
-      const remainingOutstanding = finalSalary < 0
-        ? baseRemainingOutstanding + Math.abs(finalSalary)
-        : baseRemainingOutstanding;
-
-      /*
-       * Create or update this month's record.
-       */
-
-      const record =
-        await prisma.monthlyOutstanding.upsert({
-          where: {
-            employeeId_year_month: {
-              employeeId: id,
-              year,
-              month,
+            select: {
+              employeeId: true,
+              remainingOutstanding: true,
             },
-          },
+          });
 
-          update: {
-            salary,
-            additionalAdvance,
-            monthLess,
+        const previousOutstandingMap = new Map();
+        for (const prev of previousRecords) {
+          previousOutstandingMap.set(
+            prev.employeeId,
+            Number(prev.remainingOutstanding ?? 0)
+          );
+        }
+
+        const recordsToCreate = [];
+        const recordsToUpdate = [];
+        const pendingResults = [];
+
+        for (const emp of validEmployees) {
+          const previousOutstanding =
+            previousOutstandingMap.get(emp.id) ?? 0;
+
+          const baseRemainingOutstanding = Math.max(
+            0,
+            previousOutstanding +
+              emp.additionalAdvance +
+              emp.ob -
+              emp.monthLess
+          );
+
+          const remainingOutstanding =
+            emp.finalSalary < 0
+              ? baseRemainingOutstanding + Math.abs(emp.finalSalary)
+              : baseRemainingOutstanding;
+
+          const existingId = existingMonthIdMap.get(emp.id);
+
+          if (existingId) {
+            recordsToUpdate.push({
+              id: existingId,
+              employeeId: emp.id,
+              salary: emp.salary,
+              additionalAdvance: emp.additionalAdvance,
+              monthLess: emp.monthLess,
+              remainingOutstanding,
+              laborHoliday: emp.laborHoliday,
+              ob: emp.ob,
+            });
+          } else {
+            recordsToCreate.push({
+              employeeId: emp.id,
+              year: numericYear,
+              month: numericMonth,
+              salary: emp.salary,
+              additionalAdvance: emp.additionalAdvance,
+              monthLess: emp.monthLess,
+              remainingOutstanding,
+              laborHoliday: emp.laborHoliday,
+              ob: emp.ob,
+            });
+          }
+
+          pendingResults.push({
+            employeeId: emp.id,
+            name: emp.name,
+            salary: emp.salary,
+            previousOutstanding,
+            additionalAdvance: emp.additionalAdvance,
+            monthLess: emp.monthLess,
             remainingOutstanding,
-            laborHoliday,
-            ob,
-          },
+            recordId: existingId ?? null,
+          });
+        }
 
-          create: {
-            employeeId: id,
-            year,
-            month,
-            salary,
-            additionalAdvance,
-            monthLess,
-            remainingOutstanding,
-            laborHoliday,
-            ob,
-          },
-        });
+        const createdIdMap = new Map();
+        if (recordsToCreate.length > 0) {
+          const createdRecords =
+            await tx.monthlyOutstanding.createManyAndReturn({
+              data: recordsToCreate,
+              select: {
+                id: true,
+                employeeId: true,
+              },
+            });
 
-      results.push({
-        employeeId: id,
-        name,
-        salary,
-        previousOutstanding,
-        additionalAdvance,
-        monthLess,
-        remainingOutstanding,
-        recordId: record.id,
-      });
+          for (const created of createdRecords) {
+            createdIdMap.set(created.employeeId, created.id);
+          }
+        }
+
+        if (recordsToUpdate.length > 0) {
+          await batchUpdateMonthlyRecords(tx, recordsToUpdate);
+        }
+
+        for (const item of pendingResults) {
+          if (!item.recordId) {
+            item.recordId =
+              createdIdMap.get(item.employeeId) ?? null;
+          }
+        }
+
+        return {
+          employees: pendingResults,
+          missingEmployees,
+          monthAlreadyExists,
+        };
+      },
+      { timeout: 30000 }
+    );
+
+    if (txResult.conflict) {
+      return res.status(409).json(txResult.conflict);
     }
 
     return res.json({
       success: true,
       message: "Monthly payroll saved successfully.",
-      employees: results,
-      missingEmployees,
-      monthAlreadyExists,
-    
+      employees: txResult.employees,
+      missingEmployees: txResult.missingEmployees,
+      monthAlreadyExists: txResult.monthAlreadyExists,
     });
   } catch (error) {
     console.error("Payroll save error:", error);
@@ -261,6 +407,7 @@ const missingEmployees = existingMonthRecords
     });
   }
 });
+
 router.post("/month/replace", async (req, res) => {
   try {
     const {
@@ -290,257 +437,241 @@ router.post("/month/replace", async (req, res) => {
       });
     }
 
-    /*
-     * Get the employees currently stored
-     * for this exact month.
-     */
-    const existingMonthRecords =
-      await prisma.monthlyOutstanding.findMany({
-        where: {
-          year,
-          month,
-        },
-        select: {
-          employeeId: true,
-        },
-      });
+    const numericYear = Number(year);
+    const numericMonth = Number(month);
+    const previousMonth =
+      numericMonth === 1 ? 12 : numericMonth - 1;
+    const previousYear =
+      numericMonth === 1 ? numericYear - 1 : numericYear;
 
-    const existingIds = new Set(
-      existingMonthRecords.map(
-        (record) => record.employeeId
-      )
-    );
+    const normalizedEmployeesMap = new Map();
+    const recalcAdjustmentsMap = new Map();
 
-    const uploadedIds = new Set(
-      employees.map((employee) =>
-        String(employee.id).trim()
-      )
-    );
-
-    /*
-     * Employees that existed in this month
-     * but are not present in the new upload.
-     */
-    const missingIds = [
-      ...existingIds,
-    ].filter(
-      (id) => !uploadedIds.has(id)
-    );
-
-    /*
-     * Update / create uploaded employees.
-     */
     for (const employee of employees) {
-      const id = String(
-        employee.id ?? ""
-      ).trim();
+      const id = String(employee.id ?? "").trim();
+      const name = String(employee.name ?? "").trim();
+      const finalSalary = Number(employee.finalSalary) || 0;
+      const currentMonthAdjustment =
+        finalSalary < 0 ? Math.abs(finalSalary) : 0;
 
-      const name = String(
-        employee.name ?? ""
-      ).trim();
+      if (id) {
+        recalcAdjustmentsMap.set(id, {
+          employeeId: id,
+          currentMonthAdjustment,
+        });
+      }
 
       if (!id || !name) {
         continue;
       }
 
-      const salary =
-        Number(employee.salary) || 0;
-
-      const additionalAdvance =
-        Number(
-          employee.additionalAdvance
-        ) || 0;
-
-      const monthLess =
-        Number(employee.monthLess) || 0;
-
-      const laborHoliday =
-        Number(employee.laborHoliday) || 0;
-
-      const ob =
-        Number(employee.ob) || 0;
-
-      /*
-       * Keep Employee master record.
-       */
-      await prisma.employee.upsert({
-        where: {
-          id,
-        },
-
-        update: {
-          name,
-        },
-
-        create: {
-          id,
-          name,
-        },
+      normalizedEmployeesMap.set(id, {
+        id,
+        name,
+        salary: Number(employee.salary) || 0,
+        additionalAdvance:
+          Number(employee.additionalAdvance) || 0,
+        monthLess: Number(employee.monthLess) || 0,
+        laborHoliday: Math.trunc(Number(employee.laborHoliday) || 0),
+        ob: Number(employee.ob) || 0,
+        finalSalary,
       });
+    }
 
-      /*
-       * Get previous month's outstanding.
-       */
-      const previousMonth =
-        month === 1 ? 12 : month - 1;
+    const validEmployees = [...normalizedEmployeesMap.values()];
+    const allRecalcAdjustments = [...recalcAdjustmentsMap.values()];
+    const allUploadedIds = allRecalcAdjustments.map(
+      (item) => item.employeeId
+    );
+    const uploadedIdSet = new Set(
+      employees
+        .map((employee) =>
+          String(employee.id ?? "").trim()
+        )
+        .filter(Boolean)
+    );
 
-      const previousYear =
-        month === 1 ? year - 1 : year;
-
-      const previousRecord =
-        await prisma.monthlyOutstanding.findUnique(
-          {
-            where: {
-              employeeId_year_month: {
-                employeeId: id,
-                year: previousYear,
-                month: previousMonth,
+    const { missingIds, recalculatedEmployees } =
+      await prisma.$transaction(
+        async (tx) => {
+          /*
+           * Get the employees currently stored
+           * for this exact month.
+           */
+          const existingMonthRecords =
+            await tx.monthlyOutstanding.findMany({
+              where: {
+                year: numericYear,
+                month: numericMonth,
               },
-            },
+              select: {
+                id: true,
+                employeeId: true,
+              },
+            });
+
+          const existingMonthMap = new Map();
+          for (const record of existingMonthRecords) {
+            existingMonthMap.set(
+              record.employeeId,
+              record.id
+            );
           }
-        );
 
-      const previousOutstanding =
-        Number(
-          previousRecord?.remainingOutstanding ??
-            0
-        );
+          /*
+           * Employees that existed in this month
+           * but are not present in the new upload.
+           */
+          const missing = [...existingMonthMap.keys()].filter(
+            (id) => !uploadedIdSet.has(id)
+          );
 
-      const finalSalary = Number(employee.finalSalary) || 0;
+          await syncEmployeesBatch(tx, validEmployees);
 
-      const baseRemainingOutstanding =
-        Math.max(
-          0,
-          previousOutstanding +
-            additionalAdvance +
-            ob -
-            monthLess
-        );
-
-      const remainingOutstanding =
-        finalSalary < 0
-          ? baseRemainingOutstanding + Math.abs(finalSalary)
-          : baseRemainingOutstanding;
-
-      await prisma.monthlyOutstanding.upsert({
-        where: {
-          employeeId_year_month: {
-            employeeId: id,
-            year,
-            month,
-          },
-        },
-
-        update: {
-          salary,
-          additionalAdvance,
-          monthLess,
-          remainingOutstanding,
-          laborHoliday,
-          ob,
-        },
-
-        create: {
-          employeeId: id,
-          year,
-          month,
-          salary,
-          additionalAdvance,
-          monthLess,
-          remainingOutstanding,
-          laborHoliday,
-          ob,
-        },
-      });
-    }
-
-    /*
-     * If user selected:
-     *
-     * Replace & Delete Missing
-     *
-     * remove the missing employees'
-     * records from this month onward.
-     */
-    if (
-      deleteMissing &&
-      missingIds.length > 0
-    ) {
-      for (const employeeId of missingIds) {
-        await prisma.monthlyOutstanding.deleteMany(
-          {
-            where: {
-              employeeId,
-              OR: [
-                {
-                  year: {
-                    gt: year,
+          const previousRecords =
+            allUploadedIds.length > 0
+              ? await tx.monthlyOutstanding.findMany({
+                  where: {
+                    year: previousYear,
+                    month: previousMonth,
+                    employeeId: {
+                      in: allUploadedIds,
+                    },
                   },
-                },
-                {
-                  year,
-                  month: {
-                    gte: month,
+                  select: {
+                    employeeId: true,
+                    remainingOutstanding: true,
                   },
-                },
-              ],
-            },
+                })
+              : [];
+
+          const previousOutstandingMap = new Map();
+          for (const prev of previousRecords) {
+            previousOutstandingMap.set(
+              prev.employeeId,
+              Number(prev.remainingOutstanding ?? 0)
+            );
           }
-        );
-      }
-    }
 
-    /*
-     * Recalculate employees included
-     * in the new upload.
-     */
-    const recalculatedEmployees = [];
+          const recordsToCreate = [];
+          const recordsToUpdate = [];
 
-    for (const employee of employees) {
-      const employeeId = String(
-        employee.id ?? ""
-      ).trim();
+          for (const emp of validEmployees) {
+            const previousOutstanding =
+              previousOutstandingMap.get(emp.id) ?? 0;
 
-      if (!employeeId) {
-        continue;
-      }
+            const baseRemainingOutstanding = Math.max(
+              0,
+              previousOutstanding +
+                emp.additionalAdvance +
+                emp.ob -
+                emp.monthLess
+            );
 
-      const finalSalary = Number(employee.finalSalary) || 0;
-      const currentMonthAdjustment = finalSalary < 0 ? Math.abs(finalSalary) : 0;
+            const remainingOutstanding =
+              emp.finalSalary < 0
+                ? baseRemainingOutstanding +
+                  Math.abs(emp.finalSalary)
+                : baseRemainingOutstanding;
 
-      const records =
-        await recalculateOutstandingFromMonth(
-          employeeId,
-          Number(year),
-          Number(month),
-          currentMonthAdjustment
-        );
+            const existingId = existingMonthMap.get(emp.id);
 
-      recalculatedEmployees.push({
-        employeeId,
-        records,
-      });
-    }
+            if (existingId) {
+              recordsToUpdate.push({
+                id: existingId,
+                salary: emp.salary,
+                additionalAdvance: emp.additionalAdvance,
+                monthLess: emp.monthLess,
+                remainingOutstanding,
+                laborHoliday: emp.laborHoliday,
+                ob: emp.ob,
+              });
+            } else {
+              recordsToCreate.push({
+                employeeId: emp.id,
+                year: numericYear,
+                month: numericMonth,
+                salary: emp.salary,
+                additionalAdvance: emp.additionalAdvance,
+                monthLess: emp.monthLess,
+                remainingOutstanding,
+                laborHoliday: emp.laborHoliday,
+                ob: emp.ob,
+              });
+            }
+          }
 
-    /*
-     * Also recalculate employees that remain
-     * in the month if necessary.
-     *
-     * For deleted employees, their future
-     * records have already been removed.
-     */
+          if (recordsToCreate.length > 0) {
+            await tx.monthlyOutstanding.createMany({
+              data: recordsToCreate,
+            });
+          }
+
+          if (recordsToUpdate.length > 0) {
+            await batchUpdateMonthlyRecords(
+              tx,
+              recordsToUpdate
+            );
+          }
+
+          /*
+           * If user selected:
+           * Replace & Delete Missing
+           * remove the missing employees' records from this month onward.
+           */
+          if (deleteMissing && missing.length > 0) {
+            await tx.monthlyOutstanding.deleteMany({
+              where: {
+                employeeId: {
+                  in: missing,
+                },
+                OR: [
+                  {
+                    year: {
+                      gt: numericYear,
+                    },
+                  },
+                  {
+                    year: numericYear,
+                    month: {
+                      gte: numericMonth,
+                    },
+                  },
+                ],
+              },
+            });
+          }
+
+          /*
+           * Recalculate employees included in the new upload
+           * in one batched pass without re-fetching previous month
+           * or re-updating unchanged startMonth rows.
+           */
+          const recalculated =
+            await recalculateOutstandingBatch(
+              allRecalcAdjustments,
+              numericYear,
+              numericMonth,
+              tx,
+              previousOutstandingMap
+            );
+
+          return {
+            missingIds: missing,
+            recalculatedEmployees: recalculated,
+          };
+        },
+        { timeout: 30000 }
+      );
+
     return res.json({
       success: true,
-      message:
-        deleteMissing
-          ? "Payroll replaced and missing employees deleted successfully."
-          : "Payroll updated successfully.",
+      message: deleteMissing
+        ? "Payroll replaced and missing employees deleted successfully."
+        : "Payroll updated successfully.",
       year,
       month,
-      deletedEmployees:
-        deleteMissing
-          ? missingIds
-          : [],
+      deletedEmployees: deleteMissing ? missingIds : [],
       recalculatedEmployees,
     });
   } catch (error) {
@@ -582,101 +713,126 @@ router.get("/month", async (req, res) => {
     const nextYear =
       month === 12 ? year + 1 : year;
 
-    // Get current month's records
-    const records =
-      await prisma.monthlyOutstanding.findMany({
-        where: {
-          year,
-          month,
-        },
-        include: {
-          employee: true,
-        },
-        orderBy: {
-          employeeId: "asc",
-        },
-      });
-
-    // Batch-fetch next month's records (single query)
-    const nextMonthRecords =
-      await prisma.monthlyOutstanding.findMany({
-        where: {
-          year: nextYear,
-          month: nextMonth,
-        },
-        select: {
-          employeeId: true,
-          remainingOutstanding: true,
-        },
-      });
-
-    // Build lookup: employeeId -> next month's remainingOutstanding
-    const nextMonthMap = {};
-    for (const nmr of nextMonthRecords) {
-      nextMonthMap[nmr.employeeId] =
-        Number(nmr.remainingOutstanding);
-    }
-
-    const employees = [];
-
-    for (const record of records) {
-
-      // Get previous month's record for this employee
-      const previousRecord =
-        await prisma.monthlyOutstanding.findUnique({
+    // Fetch current, previous, and next month records concurrently
+    const [records, previousMonthRecords, nextMonthRecords] =
+      await Promise.all([
+        prisma.monthlyOutstanding.findMany({
           where: {
-            employeeId_year_month: {
-              employeeId: record.employeeId,
-              year: previousYear,
-              month: previousMonth,
+            year,
+            month,
+          },
+          select: {
+            employeeId: true,
+            salary: true,
+            additionalAdvance: true,
+            monthLess: true,
+            laborHoliday: true,
+            ob: true,
+            remainingOutstanding: true,
+            employee: {
+              select: {
+                name: true,
+              },
             },
           },
-        });
+          orderBy: {
+            employeeId: "asc",
+          },
+        }),
+        prisma.monthlyOutstanding.findMany({
+          where: {
+            year: previousYear,
+            month: previousMonth,
+          },
+          select: {
+            employeeId: true,
+            remainingOutstanding: true,
+            additionalAdvance: true,
+            ob: true,
+            monthLess: true,
+          },
+        }),
+        prisma.monthlyOutstanding.findMany({
+          where: {
+            year: nextYear,
+            month: nextMonth,
+          },
+          select: {
+            employeeId: true,
+            remainingOutstanding: true,
+          },
+        }),
+      ]);
 
-      const previousOutstanding =
-        Number(
-          previousRecord?.remainingOutstanding ?? 0
-        );
+    if (records.length === 0) {
+      return res.json({
+        success: true,
+        year,
+        month,
+        employees: [],
+      });
+    }
 
-      employees.push({
+    // Build lookup Maps keyed by employeeId
+    const previousMonthMap = new Map();
+    for (const prev of previousMonthRecords) {
+      previousMonthMap.set(prev.employeeId, prev);
+    }
+
+    const nextMonthMap = new Map();
+    for (const nmr of nextMonthRecords) {
+      nextMonthMap.set(
+        nmr.employeeId,
+        Number(nmr.remainingOutstanding)
+      );
+    }
+
+    const employees = records.map((record) => {
+      const previousRecord = previousMonthMap.get(
+        record.employeeId
+      );
+
+      const previousOutstanding = Number(
+        previousRecord?.remainingOutstanding ?? 0
+      );
+
+      return {
         employeeId: record.employeeId,
         name: record.employee.name,
 
-        salary:
-          Number(record.salary),
+        salary: Number(record.salary),
 
-        additionalAdvance:
-          Number(record.additionalAdvance),
+        additionalAdvance: Number(record.additionalAdvance),
 
-        monthLess:
-          Number(record.monthLess),
+        monthLess: Number(record.monthLess),
 
-        laborHoliday:
-          Number(record.laborHoliday),
+        laborHoliday: Number(record.laborHoliday),
 
-        ob:
-          Number(record.ob),
+        ob: Number(record.ob),
 
         previousOutstanding,
 
-        previousAdditionalAdvance:
-          Number(previousRecord?.additionalAdvance ?? 0),
+        previousAdditionalAdvance: Number(
+          previousRecord?.additionalAdvance ?? 0
+        ),
 
-        previousOb:
-          Number(previousRecord?.ob ?? 0),
+        previousOb: Number(previousRecord?.ob ?? 0),
 
-        previousMonthLess:
-          Number(previousRecord?.monthLess ?? 0),
+        previousMonthLess: Number(
+          previousRecord?.monthLess ?? 0
+        ),
 
-        remainingOutstanding:
-          Number(record.remainingOutstanding),
+        remainingOutstanding: Number(
+          record.remainingOutstanding
+        ),
 
-        nextMonthRemainingOutstanding:
-          nextMonthMap.hasOwnProperty(record.employeeId)
-            ? nextMonthMap[record.employeeId]
-            : null,
-      });
-    }
+        nextMonthRemainingOutstanding: nextMonthMap.has(
+          record.employeeId
+        )
+          ? nextMonthMap.get(record.employeeId)
+          : null,
+      };
+    });
 
     return res.json({
       success: true,

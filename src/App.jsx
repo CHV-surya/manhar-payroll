@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import Header from "./components/layout/Header";
 import PayrollSettings from "./components/payroll/PayrollSettings";
@@ -83,6 +83,16 @@ function App() {
    * Load saved payroll whenever month/year changes.
    */
   useEffect(() => {
+    if (
+      !settings.year ||
+      settings.month < 0 ||
+      settings.month > 11
+    ) {
+      return;
+    }
+
+    const controller = new AbortController();
+
     const loadPayroll = async () => {
       try {
         setLoadingEmployees(true);
@@ -94,7 +104,8 @@ function App() {
         const dbMonth = settings.month + 1;
 
         const response = await fetch(
-          `${API_BASE}/api/payroll/month?year=${settings.year}&month=${dbMonth}`
+          `${API_BASE}/api/payroll/month?year=${settings.year}&month=${dbMonth}`,
+          { signal: controller.signal }
         );
 
         const data = await response.json();
@@ -103,6 +114,10 @@ function App() {
           throw new Error(
             data.message || "Failed to load payroll."
           );
+        }
+
+        if (controller.signal.aborted) {
+          return;
         }
 
         /*
@@ -163,14 +178,13 @@ function App() {
           })
         );
 
-        console.log(
-          "DATABASE EMPLOYEES LOADED:",
-          databaseEmployees
-        );
-
         setEmployees(databaseEmployees);
 
       } catch (error) {
+        if (error.name === "AbortError" || controller.signal.aborted) {
+          return;
+        }
+
         console.error(
           "Failed to load payroll:",
           error
@@ -179,26 +193,32 @@ function App() {
         setEmployees([]);
 
       } finally {
-        setLoadingEmployees(false);
+        if (!controller.signal.aborted) {
+          setLoadingEmployees(false);
+        }
       }
     };
 
     loadPayroll();
+
+    return () => {
+      controller.abort();
+    };
   }, [settings.month, settings.year]);
 
-  const processedEmployees = processPayroll(
-    employees,
-    settings
+  const processedEmployees = useMemo(
+    () => processPayroll(employees, settings),
+    [employees, settings]
   );
 
-  console.log(
-    "PROCESSED EMPLOYEES:",
-    processedEmployees
+  const summary = useMemo(
+    () => calculateSummary(processedEmployees),
+    [processedEmployees]
   );
 
-  const summary = calculateSummary(
-    processedEmployees
-  );
+  const handleClearHighlight = useCallback(() => {
+    setHighlightMonth(false);
+  }, []);
 
   return (
     <div>
@@ -209,7 +229,7 @@ function App() {
           settings={settings}
           setSettings={setSettings}
           highlightMonth={highlightMonth}
-          onClearHighlight={() => setHighlightMonth(false)}
+          onClearHighlight={handleClearHighlight}
         />
 
         <PayrollMonthWarningDialog

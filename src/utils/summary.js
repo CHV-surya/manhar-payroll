@@ -1,57 +1,39 @@
 export function calculateSummary(processedEmployees) {
+  let grossSalary = 0;
+  let commission = 0;
+  let wholesale = 0;
+  let leaveDeduction = 0;
+  let monthlyAdvance = 0;
+  let clothTaken = 0;
+  let additionalAdvance = 0;
+  let monthLess = 0;
+  let deductions = 0;
+  let netPayroll = 0;
+
+  for (const emp of processedEmployees) {
+    grossSalary += emp.grossSalary || 0;
+    commission += emp.commission || 0;
+    wholesale += emp.wholesale || 0;
+    leaveDeduction += emp.leaveDeduction || 0;
+    monthlyAdvance += emp.monthlyAdvance || 0;
+    clothTaken += emp.clothTaken || 0;
+    additionalAdvance += emp.additionalAdvance || 0;
+    monthLess += emp.monthLess || 0;
+    deductions += emp.deductions || 0;
+    netPayroll += emp.finalSalary || 0;
+  }
+
   return {
     employees: processedEmployees.length,
-
-    grossSalary: processedEmployees.reduce(
-      (sum, emp) => sum + (emp.grossSalary || 0),
-      0
-    ),
-
-    commission: processedEmployees.reduce(
-      (sum, emp) => sum + (emp.commission || 0),
-      0
-    ),
-
-    wholesale: processedEmployees.reduce(
-      (sum, emp) => sum + (emp.wholesale || 0),
-      0
-    ),
-
-    leaveDeduction: processedEmployees.reduce(
-      (sum, emp) => sum + (emp.leaveDeduction || 0),
-      0
-    ),
-
-    monthlyAdvance: processedEmployees.reduce(
-      (sum, emp) => sum + (emp.monthlyAdvance || 0),
-      0
-    ),
-
-    clothTaken: processedEmployees.reduce(
-      (sum, emp) => sum + (emp.clothTaken || 0),
-      0
-    ),
-
-    additionalAdvance: processedEmployees.reduce(
-      (sum, emp) => sum + (emp.additionalAdvance || 0),
-      0
-    ),
-
-    monthLess: processedEmployees.reduce(
-      (sum, emp) => sum + (emp.monthLess || 0),
-      0
-    ),
-
-
-
-    deductions: processedEmployees.reduce(
-      (sum, emp) => sum + (emp.deductions || 0),
-      0
-    ),
-
-    netPayroll: processedEmployees.reduce(
-      (sum, emp) => sum + (emp.finalSalary || 0),
-      0
-    ),
+    grossSalary,
+    commission,
+    wholesale,
+    leaveDeduction,
+    monthlyAdvance,
+    clothTaken,
+    additionalAdvance,
+    monthLess,
+    deductions,
+    netPayroll,
   };
 }

@@ -1,3 +1,4 @@
+import { memo, useMemo } from "react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,17 +29,16 @@ const months = [
   "December",
 ];
 
-export default function PayrollSettings({
+export default memo(function PayrollSettings({
   settings,
   setSettings,
   highlightMonth = false,
   onClearHighlight,
 }) {
 
-  // ✅ MUST be inside the component
-  const monthInfo = getMonthDetails(
-    settings.month,
-    settings.year
+  const monthInfo = useMemo(
+    () => getMonthDetails(settings.month, settings.year),
+    [settings.month, settings.year]
   );
 
   return (
@@ -172,4 +172,4 @@ export default function PayrollSettings({
 
     </Card>
   );
-}
+});

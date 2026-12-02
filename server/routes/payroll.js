@@ -7,6 +7,51 @@ import {
 
 const router = express.Router();
 
+function isMonthlyOutstandingUniqueConflict(error) {
+  if (!error || error.code !== "P2002") {
+    return false;
+  }
+
+  const normalizeField = (field) =>
+    String(field).replace(/"/g, "").trim();
+
+  const hasExactFields = (fields) => {
+    if (!Array.isArray(fields)) {
+      return false;
+    }
+    const normalized = new Set(fields.map(normalizeField));
+    return (
+      normalized.size === 3 &&
+      normalized.has("employeeId") &&
+      normalized.has("year") &&
+      normalized.has("month")
+    );
+  };
+
+  const target = error.meta?.target;
+  if (hasExactFields(target)) {
+    return true;
+  }
+
+  if (
+    typeof target === "string" &&
+    (target.includes("MonthlyOutstanding_employeeId_year_month_key") ||
+      (target.includes("employeeId") &&
+        target.includes("year") &&
+        target.includes("month")))
+  ) {
+    return true;
+  }
+
+  const adapterFields =
+    error.meta?.driverAdapterError?.cause?.constraint?.fields;
+  if (hasExactFields(adapterFields)) {
+    return true;
+  }
+
+  return false;
+}
+
 async function syncEmployeesBatch(tx, validEmployees) {
   if (validEmployees.length === 0) {
     return;
@@ -399,6 +444,70 @@ router.post("/month", async (req, res) => {
       monthAlreadyExists: txResult.monthAlreadyExists,
     });
   } catch (error) {
+    if (isMonthlyOutstandingUniqueConflict(error)) {
+      const reqYear = Number(req.body?.year);
+      const reqMonth = Number(req.body?.month);
+      let existingMonthRecords = [];
+
+      if (
+        reqYear &&
+        reqMonth >= 1 &&
+        reqMonth <= 12
+      ) {
+        try {
+          existingMonthRecords =
+            await prisma.monthlyOutstanding.findMany({
+              where: {
+                year: reqYear,
+                month: reqMonth,
+              },
+              select: {
+                employeeId: true,
+                employee: {
+                  select: {
+                    name: true,
+                  },
+                },
+              },
+            });
+        } catch {
+          existingMonthRecords = [];
+        }
+      }
+
+      const uploadedIdSet = new Set(
+        Array.isArray(req.body?.employees)
+          ? req.body.employees
+              .map((employee) =>
+                String(employee?.id ?? "").trim()
+              )
+              .filter(Boolean)
+          : []
+      );
+
+      const missingEmployees = existingMonthRecords
+        .filter(
+          (record) => !uploadedIdSet.has(record.employeeId)
+        )
+        .map((record) => ({
+          id: record.employeeId,
+          name: record.employee.name,
+        }));
+
+      return res.status(409).json({
+        success: false,
+        requiresConfirmation: true,
+        message: `Payroll for ${reqYear}-${String(reqMonth).padStart(2, "0")} already exists.`,
+        missingEmployees,
+        existingEmployees: existingMonthRecords.map(
+          (record) => ({
+            id: record.employeeId,
+            name: record.employee.name,
+          })
+        ),
+      });
+    }
+
     console.error("Payroll save error:", error);
 
     return res.status(500).json({

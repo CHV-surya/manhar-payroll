@@ -8,6 +8,8 @@ export const EMPTY_SUMMARY = {
 
   grossSalary: 0,
 
+  bonus: 0,
+
   commission: 0,
 
   leaveDeduction: 0,

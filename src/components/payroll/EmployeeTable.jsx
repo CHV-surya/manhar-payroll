@@ -34,6 +34,7 @@ const EmployeeTableRow = memo(function EmployeeTableRow({
       <TableCell>{emp.weeklyOff}</TableCell>
       <TableCell>{emp.totalAttendance}</TableCell>
       <TableCell>{emp.leavesTaken}</TableCell>
+      <TableCell className="text-green-600 font-semibold">{formatCurrency(emp.bonus)}</TableCell>
       <TableCell className="text-green-600 font-semibold">{formatCurrency(emp.weeklyOffPay)}</TableCell>
       <TableCell>{emp.laborHoliday || 0}</TableCell>
       <TableCell className="text-green-600 font-semibold">{formatCurrency(emp.laborHolidayPay)}</TableCell>
@@ -153,6 +154,7 @@ export default memo(function EmployeeTable({
               <TableHead>Weekly Off</TableHead>
               <TableHead>Attendance</TableHead>
               <TableHead>Leaves Taken</TableHead>
+              <TableHead>Bonus</TableHead>
               <TableHead>Weekly Off Pay</TableHead>
               <TableHead>Labor Holiday</TableHead>
               <TableHead>Labor Holiday Pay</TableHead>
@@ -181,7 +183,7 @@ export default memo(function EmployeeTable({
               <TableRow>
 
                 <TableCell
-                  colSpan={22}
+                  colSpan={23}
                   className="text-center py-10"
                 >
                   No employees found.

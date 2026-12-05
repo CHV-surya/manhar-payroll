@@ -34,6 +34,8 @@ export function exportPayroll(employees, settings) {
 
     "Leaves Taken": emp.leavesTaken,
 
+    Bonus: emp.bonus,
+
     "Weekly Off Pay": emp.weeklyOffPay,
 
     Commission: emp.commission,
@@ -79,6 +81,7 @@ export function exportPayroll(employees, settings) {
     { wch: 15 }, // Weekly Off
     { wch: 18 }, // Total Attendance
     { wch: 15 }, // Leaves Taken
+    { wch: 15 }, // Bonus
     { wch: 18 }, // Weekly Off Pay
     { wch: 15 }, // Commission
     { wch: 15 }, // Wholesale

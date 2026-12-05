@@ -1,5 +1,6 @@
 export function calculateSummary(processedEmployees) {
   let grossSalary = 0;
+  let bonus = 0;
   let commission = 0;
   let wholesale = 0;
   let leaveDeduction = 0;
@@ -12,6 +13,7 @@ export function calculateSummary(processedEmployees) {
 
   for (const emp of processedEmployees) {
     grossSalary += emp.grossSalary || 0;
+    bonus += emp.bonus || 0;
     commission += emp.commission || 0;
     wholesale += emp.wholesale || 0;
     leaveDeduction += emp.leaveDeduction || 0;
@@ -26,6 +28,7 @@ export function calculateSummary(processedEmployees) {
   return {
     employees: processedEmployees.length,
     grossSalary,
+    bonus,
     commission,
     wholesale,
     leaveDeduction,

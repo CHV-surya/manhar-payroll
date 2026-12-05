@@ -9,16 +9,31 @@ export function calculateDailySalary(monthlySalary) {
 // Weekly Off Pay
 export function calculateWeeklyOffPay(
   dailySalary,
-  weeklyOff
+  weeklyOff,
+  leavesTaken = 0
 ) {
+  if (leavesTaken >= 8) {
+    return 0;
+  }
   return round(dailySalary * weeklyOff);
 }
 
-// Leave Deduction
+// Perfect Attendance Bonus (0 leaves = 2 days)
+export function calculateBonus(
+  dailySalary,
+  leavesTaken
+) {
+  return leavesTaken === 0 ? round(dailySalary * 2) : 0;
+}
+
+// Leave Deduction (1-5: actual; 6-7: actual + 2 penalty; 8+: handled via attendance-based salary)
 export function calculateLeaveDeduction(
   dailySalary,
   leavesTaken
 ) {
+  if (leavesTaken === 0 || leavesTaken >= 8) {
+    return 0;
+  }
   const penaltyDays = leavesTaken >= 6 ? 2 : 0;
   const totalDeductionDays = leavesTaken + penaltyDays;
   return round(totalDeductionDays * dailySalary);
@@ -43,7 +58,14 @@ export function calculatePayroll(
   const weeklyOffPay =
     calculateWeeklyOffPay(
       dailySalary,
-      weeklyOff
+      weeklyOff,
+      leavesTaken
+    );
+
+  const bonus =
+    calculateBonus(
+      dailySalary,
+      leavesTaken
     );
 
   const leaveDeduction =
@@ -51,6 +73,11 @@ export function calculatePayroll(
       dailySalary,
       leavesTaken
     );
+
+  const baseSalary =
+    leavesTaken >= 8
+      ? round(dailySalary * Math.max(0, workingDays - 2))
+      : monthlySalary;
 
   const laborHoliday = Number(employee.laborHoliday) || 0;
   const laborHolidayPay = round(laborHoliday * dailySalary);
@@ -60,8 +87,9 @@ export function calculatePayroll(
 
   // Gross Salary
   const grossSalary =
-    monthlySalary +
+    baseSalary +
     weeklyOffPay +
+    bonus +
     commission +
     wholesale +
     laborHolidayPay;
@@ -121,6 +149,8 @@ export function calculatePayroll(
     totalAttendance,
 
     weeklyOffPay,
+
+    bonus,
 
     laborHoliday,
 

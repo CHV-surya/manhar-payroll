@@ -71,6 +71,8 @@ export function calculatePayroll(
     Number(employee.previousOutstanding) || 0;
 
   const ob = Number(employee.ob) || 0;
+  const effectivePreviousOutstanding =
+    ob > 0 ? ob : previousOutstanding;
   const additionalAdvance = Number(employee.additionalAdvance) || 0;
   const monthLess = Number(employee.monthLess) || 0;
   const monthlyAdvance = Number(employee.monthlyAdvance) || 0;
@@ -78,9 +80,8 @@ export function calculatePayroll(
 
   // Total Outstanding Loan
   const outstandingLoan =
-    previousOutstanding +
-    additionalAdvance +
-    ob;
+    effectivePreviousOutstanding +
+    additionalAdvance;
 
   // Base Remaining Outstanding Loan
   const baseRemainingOutstanding =

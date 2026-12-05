@@ -28,11 +28,13 @@ function computeEmployeeChain(
       record.ob ?? 0
     );
 
+    const effectivePrevious =
+      ob > 0 ? ob : previousOutstanding;
+
     const baseRemainingOutstanding = Math.max(
       0,
-      previousOutstanding +
-        additionalAdvance +
-        ob -
+      effectivePrevious +
+        additionalAdvance -
         monthLess
     );
 

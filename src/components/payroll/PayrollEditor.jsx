@@ -27,6 +27,7 @@ export default function PayrollEditor({
     const initRows = async () => {
       const dbMonth = settings.month + 1;
       let salaryMap = {};
+      let remainingOutstandingMap = {};
       const existingMap = new Map();
 
       try {
@@ -50,6 +51,8 @@ export default function PayrollEditor({
 
         if (responsePrefill.ok && dataPrefill.success) {
           salaryMap = dataPrefill.salaryMap || {};
+          remainingOutstandingMap =
+            dataPrefill.remainingOutstandingMap || {};
         }
 
         if (responseCurrent.ok && dataCurrent.success && dataCurrent.employees) {
@@ -138,9 +141,19 @@ export default function PayrollEditor({
             monthLess: existing ? Number(existing.monthLess) : 0,
             wholesale: 0,
             laborHoliday: existing ? Number(existing.laborHoliday) : 0,
-            ob: existing ? Number(existing.ob) : 0,
+            ob: existing
+              ? (Number(existing.ob) > 0
+                ? Number(existing.ob)
+                : Number(existing.previousOutstanding) || 0)
+              : (remainingOutstandingMap[empId] != null
+                ? Number(remainingOutstandingMap[empId])
+                : 0),
 
-            previousOutstanding: existing ? Number(existing.previousOutstanding) : 0,
+            previousOutstanding: existing
+              ? Number(existing.previousOutstanding)
+              : (remainingOutstandingMap[empId] != null
+                ? Number(remainingOutstandingMap[empId])
+                : 0),
           };
         })
       );

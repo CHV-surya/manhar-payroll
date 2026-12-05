@@ -344,11 +344,18 @@ router.post("/month", async (req, res) => {
           const previousOutstanding =
             previousOutstandingMap.get(emp.id) ?? 0;
 
+          const effectivePreviousOutstanding =
+            emp.ob > 0 ? emp.ob : previousOutstanding;
+
+          const storedOb =
+            emp.ob > 0 && emp.ob !== previousOutstanding
+              ? emp.ob
+              : 0;
+
           const baseRemainingOutstanding = Math.max(
             0,
-            previousOutstanding +
-              emp.additionalAdvance +
-              emp.ob -
+            effectivePreviousOutstanding +
+              emp.additionalAdvance -
               emp.monthLess
           );
 
@@ -368,7 +375,7 @@ router.post("/month", async (req, res) => {
               monthLess: emp.monthLess,
               remainingOutstanding,
               laborHoliday: emp.laborHoliday,
-              ob: emp.ob,
+              ob: storedOb,
             });
           } else {
             recordsToCreate.push({
@@ -380,7 +387,7 @@ router.post("/month", async (req, res) => {
               monthLess: emp.monthLess,
               remainingOutstanding,
               laborHoliday: emp.laborHoliday,
-              ob: emp.ob,
+              ob: storedOb,
             });
           }
 
@@ -392,6 +399,8 @@ router.post("/month", async (req, res) => {
             additionalAdvance: emp.additionalAdvance,
             monthLess: emp.monthLess,
             remainingOutstanding,
+            laborHoliday: emp.laborHoliday,
+            ob: storedOb,
             recordId: existingId ?? null,
           });
         }
@@ -669,11 +678,18 @@ router.post("/month/replace", async (req, res) => {
             const previousOutstanding =
               previousOutstandingMap.get(emp.id) ?? 0;
 
+            const effectivePreviousOutstanding =
+              emp.ob > 0 ? emp.ob : previousOutstanding;
+
+            const storedOb =
+              emp.ob > 0 && emp.ob !== previousOutstanding
+                ? emp.ob
+                : 0;
+
             const baseRemainingOutstanding = Math.max(
               0,
-              previousOutstanding +
-                emp.additionalAdvance +
-                emp.ob -
+              effectivePreviousOutstanding +
+                emp.additionalAdvance -
                 emp.monthLess
             );
 
@@ -693,7 +709,7 @@ router.post("/month/replace", async (req, res) => {
                 monthLess: emp.monthLess,
                 remainingOutstanding,
                 laborHoliday: emp.laborHoliday,
-                ob: emp.ob,
+                ob: storedOb,
               });
             } else {
               recordsToCreate.push({
@@ -705,7 +721,7 @@ router.post("/month/replace", async (req, res) => {
                 monthLess: emp.monthLess,
                 remainingOutstanding,
                 laborHoliday: emp.laborHoliday,
-                ob: emp.ob,
+                ob: storedOb,
               });
             }
           }

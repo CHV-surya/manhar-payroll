@@ -47,13 +47,13 @@ export async function downloadPayrollTemplate(
     const prefillSalary = salaryMap[empId];
 
     /*
-     * Prefill Month Less with the previous month's
+     * Prefill OB (Opening Balance) with the previous month's
      * Remaining Outstanding for this employee.
      *
-     * If the employee has no previous record,
-     * default to 0 (existing behavior).
+     * Month Less defaults to 0 because it is entered manually.
+     * If the employee has no previous record, OB defaults to 0.
      */
-    const prefillMonthLess =
+    const prefillOb =
       remainingOutstandingMap[empId] != null
         ? Number(remainingOutstandingMap[empId])
         : 0;
@@ -74,8 +74,8 @@ export async function downloadPayrollTemplate(
       "Salary Advance": 0,
       "Cloth Taken": 0,
       "Additional Advance": 0,
-      "OB": 0,
-      "Month Less": prefillMonthLess,
+      "OB": prefillOb,
+      "Month Less": 0,
       "Wholesale": 0,
     };
   });

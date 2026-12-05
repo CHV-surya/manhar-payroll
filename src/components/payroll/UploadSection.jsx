@@ -353,6 +353,12 @@ export default function UploadSection({
 
             monthLess:
               Number(employee.monthLess) || 0,
+
+            laborHoliday:
+              Number(employee.laborHoliday) || 0,
+
+            ob:
+              Number(employee.ob) || 0,
               
             finalSalary: calculated.finalSalary,
           };
@@ -438,6 +444,12 @@ if (!response.ok || !data.success) {
 
             monthLess:
               databaseRecord?.monthLess ?? 0,
+
+            laborHoliday:
+              databaseRecord?.laborHoliday ?? employee.laborHoliday ?? 0,
+
+            ob:
+              databaseRecord?.ob ?? 0,
           };
         });
 

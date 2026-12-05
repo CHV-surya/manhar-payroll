@@ -76,7 +76,7 @@ export function calculatePayroll(
 
   const baseSalary =
     leavesTaken >= 8
-      ? round(dailySalary * Math.max(0, workingDays - 2))
+      ? round(dailySalary * Math.max(0, workingDays))
       : monthlySalary;
 
   const laborHoliday = Number(employee.laborHoliday) || 0;

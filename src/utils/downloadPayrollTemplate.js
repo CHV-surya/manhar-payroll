@@ -74,8 +74,8 @@ export async function downloadPayrollTemplate(
       "Salary Advance": 0,
       "Cloth Taken": 0,
       "Additional Advance": 0,
-      "Month Less": prefillMonthLess,
       "OB": 0,
+      "Month Less": prefillMonthLess,
       "Wholesale": 0,
     };
   });
@@ -94,8 +94,8 @@ export async function downloadPayrollTemplate(
     { wch: 18 },
     { wch: 15 },
     { wch: 20 },
-    { wch: 15 },
     { wch: 18 },
+    { wch: 15 },
     { wch: 15 },
   ];
 

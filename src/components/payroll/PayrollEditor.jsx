@@ -438,10 +438,10 @@ export default function PayrollEditor({
                 Additional Advance
               </th>
               <th className="border border-slate-300 p-2">
-                Month Less
+                OB
               </th>
               <th className="border border-slate-300 p-2">
-                OB
+                Month Less
               </th>
               <th className="border border-slate-300 p-2">
                 Wholesale
@@ -601,21 +601,6 @@ export default function PayrollEditor({
                 <td className="border border-slate-300 p-2 bg-[#F1F5F9]">
                   <input
                     type="number"
-                    value={row.monthLess}
-                    onChange={(e) =>
-                      updateValue(
-                        index,
-                        "monthLess",
-                        Number(e.target.value)
-                      )
-                    }
-                    className="bg-white border border-slate-300 rounded px-2 py-1 w-24 text-slate-900 shadow-sm"
-                  />
-                </td>
-
-                <td className="border border-slate-300 p-2 bg-[#F1F5F9]">
-                  <input
-                    type="number"
                     value={row.ob}
                     onChange={(e) =>
                       updateValue(
@@ -625,6 +610,21 @@ export default function PayrollEditor({
                       )
                     }
                     className="bg-white border border-slate-300 rounded px-2 py-1 w-28 text-slate-900 shadow-sm"
+                  />
+                </td>
+
+                <td className="border border-slate-300 p-2 bg-[#F1F5F9]">
+                  <input
+                    type="number"
+                    value={row.monthLess}
+                    onChange={(e) =>
+                      updateValue(
+                        index,
+                        "monthLess",
+                        Number(e.target.value)
+                      )
+                    }
+                    className="bg-white border border-slate-300 rounded px-2 py-1 w-24 text-slate-900 shadow-sm"
                   />
                 </td>
 

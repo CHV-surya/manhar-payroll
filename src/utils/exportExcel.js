@@ -53,13 +53,12 @@ export function exportPayroll(employees, settings) {
 
     "Additional Advance": emp.additionalAdvance,
     "OB": emp.ob,
+    "Month Less": emp.monthLess,
 
     "Previous Outstanding":
       emp.previousOutstanding,
 
     "Outstanding Loan": emp.outstandingLoan,
-
-    "Month Less": emp.monthLess,
 
     "Remaining Outstanding":
       emp.remainingOutstanding,
@@ -91,9 +90,9 @@ export function exportPayroll(employees, settings) {
     { wch: 18 }, // Cloth Taken
     { wch: 20 }, // Additional Advance
     { wch: 18 }, // OB
+    { wch: 18 }, // Month Less
     { wch: 22 }, // Previous Outstanding
     { wch: 20 }, // Outstanding Loan
-    { wch: 18 }, // Month Less
     { wch: 24 }, // Remaining Outstanding
     { wch: 18 }, // Total Deductions
     { wch: 18 }, // Final Salary

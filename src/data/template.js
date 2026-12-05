@@ -22,8 +22,8 @@ export const downloadTemplate = (settings) => {
       "Salary Advance": 0,
       "Cloth Taken": 0,
       "Additional Advance": 0,
-      "Month Less": 0,
       "OB": 0,
+      "Month Less": 0,
       Wholesale: 0,
     },
   ];
@@ -44,8 +44,8 @@ export const downloadTemplate = (settings) => {
     { wch: 18 }, // Monthly Advance
     { wch: 18 }, // Cloth Taken
     { wch: 20 }, // Additional Advance
-    { wch: 18 }, // Month Less
     { wch: 18 }, // OB
+    { wch: 18 }, // Month Less
     { wch: 15 }, // Wholesale
   ];
 

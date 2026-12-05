@@ -44,8 +44,8 @@ const EmployeeTableRow = memo(function EmployeeTableRow({
       <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.clothTaken)}</TableCell>
       <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.additionalAdvance)}</TableCell>
       <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.ob)}</TableCell>
-      <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.previousOutstanding || 0)}</TableCell>
       <TableCell className="text-red-600 font-semibold">{formatCurrency(emp.monthLess)}</TableCell>
+      <TableCell className="text-orange-600 font-semibold">{formatCurrency(emp.previousOutstanding || 0)}</TableCell>
       <TableCell className="text-orange-600 font-semibold relative">
         <div className="flex items-center gap-2">
           <span>{formatCurrency(emp.remainingOutstanding)}</span>
@@ -163,8 +163,8 @@ export default memo(function EmployeeTable({
               <TableHead>Cloth Taken</TableHead>
               <TableHead>Additional Advance</TableHead>
               <TableHead>OB</TableHead>
-              <TableHead>Previous Outstanding</TableHead>
               <TableHead>Month Less</TableHead>
+              <TableHead>Previous Outstanding</TableHead>
               <TableHead>Remaining Outstanding</TableHead>
               <TableHead className="text-right">
                 Final Salary

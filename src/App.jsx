@@ -29,20 +29,27 @@ function App() {
     return isPayrollMonthWarningActive();
   });
   const [highlightMonth, setHighlightMonth] = useState(false);
+  const [showContinueWarning, setShowContinueWarning] = useState(false);
   const [onProceedAfterWarning, setOnProceedAfterWarning] = useState(null);
+
+  const monthRecommendation = getPayrollMonthRecommendation(
+    new Date(),
+    settings.month,
+    settings.year
+  );
+
+  const isRecommendedMonthSelected =
+    settings.month === monthRecommendation.prevMonthIndex &&
+    settings.year === monthRecommendation.prevYear;
+
+  const isCurrentMonthWarningVisible =
+    isPayrollMonthWarningActive() &&
+    showContinueWarning &&
+    !isRecommendedMonthSelected;
 
   const handleContinueWarning = () => {
     setShowMonthWarning(false);
-    if (onProceedAfterWarning) {
-      const proceed = onProceedAfterWarning;
-      setOnProceedAfterWarning(null);
-      proceed();
-    }
-  };
-
-  const handleOkWarning = () => {
-    setShowMonthWarning(false);
-    setOnProceedAfterWarning(null);
+    setShowContinueWarning(true);
     setHighlightMonth(true);
 
     setTimeout(() => {
@@ -53,22 +60,33 @@ function App() {
       }
     }, 100);
 
-    setTimeout(() => {
-      setHighlightMonth(false);
-    }, 12000);
+    if (onProceedAfterWarning) {
+      const proceed = onProceedAfterWarning;
+      setOnProceedAfterWarning(null);
+      proceed();
+    }
   };
 
-  const handleBeforeAttendanceUpload = (proceedCallback) => {
-    const isWarningActive = isPayrollMonthWarningActive();
+  const handleOkWarning = () => {
     const recommendation = getPayrollMonthRecommendation(
       new Date(),
       settings.month,
       settings.year
     );
 
-    const isRecommendedMonthSelected =
-      settings.month === recommendation.prevMonthIndex &&
-      settings.year === recommendation.prevYear;
+    setShowMonthWarning(false);
+    setOnProceedAfterWarning(null);
+    setHighlightMonth(false);
+    setShowContinueWarning(false);
+    setSettings((prev) => ({
+      ...prev,
+      month: recommendation.prevMonthIndex,
+      year: recommendation.prevYear,
+    }));
+  };
+
+  const handleBeforeAttendanceUpload = (proceedCallback) => {
+    const isWarningActive = isPayrollMonthWarningActive();
 
     if (isWarningActive && !isRecommendedMonthSelected) {
       setOnProceedAfterWarning(() => proceedCallback);
@@ -228,8 +246,12 @@ function App() {
         <PayrollSettings
           settings={settings}
           setSettings={setSettings}
-          highlightMonth={highlightMonth}
+          highlightMonth={highlightMonth && !isRecommendedMonthSelected}
           onClearHighlight={handleClearHighlight}
+          currentMonthWarning={
+            isCurrentMonthWarningVisible ? monthRecommendation : null
+          }
+          onSwitchToRecommended={handleOkWarning}
         />
 
         <PayrollMonthWarningDialog

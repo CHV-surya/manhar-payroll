@@ -1,4 +1,7 @@
 import { memo, useMemo } from "react";
+import { AlertTriangle } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,6 +37,8 @@ export default memo(function PayrollSettings({
   setSettings,
   highlightMonth = false,
   onClearHighlight,
+  currentMonthWarning = null,
+  onSwitchToRecommended,
 }) {
 
   const monthInfo = useMemo(
@@ -53,6 +58,32 @@ export default memo(function PayrollSettings({
           Configure payroll settings before uploading the employee file.
         </p>
       </div>
+
+      {currentMonthWarning && (
+        <Alert className="mb-6 border-amber-300 bg-amber-50 text-amber-900">
+          <AlertTriangle className="text-amber-600" />
+          <AlertDescription className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-amber-900">
+            <span>
+              Currently set to{" "}
+              <strong>{currentMonthWarning.selectedMonthDisplay}</strong>{" "}
+              (current month). Please select{" "}
+              <strong>{currentMonthWarning.recommendedMonthDisplay}</strong>{" "}
+              (previous month).
+            </span>
+            {onSwitchToRecommended && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={onSwitchToRecommended}
+                className="shrink-0 border-amber-400 bg-white text-amber-900 hover:bg-amber-100"
+              >
+                Switch to {currentMonthWarning.recommendedMonthDisplay}
+              </Button>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 

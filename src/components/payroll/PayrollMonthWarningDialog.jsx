@@ -16,8 +16,8 @@ import { getPayrollMonthRecommendation } from "@/utils/monthWarning";
  * Prompts the user during days 1-20 of each month to verify
  * whether they intend to work in the current month or previous month's payroll.
  *
- * - LEFT BUTTON: "Continue" (RED background, white text) -> proceeds with selected month.
- * - RIGHT BUTTON: "OK" (normal application styling) -> directs attention to month selector.
+ * - LEFT BUTTON: "Continue" (RED background, white text) -> stays in current month and warns user to select previous month.
+ * - RIGHT BUTTON: "OK" (normal application styling) -> switches selection to the recommended previous month.
  */
 export default function PayrollMonthWarningDialog({
   open,
